@@ -12,3 +12,4 @@ engine = create_engine(
 from .models import Shipment
 SQLModel.metadata.create_all(bind=engine) #Table names, columns and it's types.
 
+

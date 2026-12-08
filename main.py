@@ -2,11 +2,20 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import RedirectResponse
 from scalar_fastapi import get_scalar_api_reference
 
+from contextlib import asynccontextmanager
+
 from schemas import ShipmentCreate, ShipmentUpdate, ShipmentRead
 from app.database import Database
 
+@asynccontextmanager
+async def lifespan_handler(app: FastAPI):
+    print("Server is started...")
+    yield 
+    print("Stopped")
+
+
 # Initialize FastAPI application with a custom title
-app = FastAPI(title="Shipment Management API")
+app = FastAPI(lifespan=lifespan_handler)
 
 # Initialize and setup the database connection
 db = Database()
