@@ -5,9 +5,8 @@ from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import RedirectResponse
 from scalar_fastapi import get_scalar_api_reference
 
-from app.database.models import Shipment, ShipmentStatus
 from app.database.session import SessionDep, create_db_tables
-from schemas import ShipmentCreate, ShipmentRead, ShipmentUpdate
+from schemas import Shipment, ShipmentCreate, ShipmentStatus, ShipmentUpdate
 
 
 @asynccontextmanager
@@ -22,7 +21,7 @@ async def lifespan_handler(app: FastAPI):
 app = FastAPI(lifespan=lifespan_handler)
 
 
-@app.get("/shipment", response_model=ShipmentRead)
+@app.get("/shipment", response_model=Shipment)
 def get_shipment(id: int, session: SessionDep):
     """
     Retrieve a specific shipment by its unique ID.
@@ -45,7 +44,7 @@ def submit_shipment(shipment: ShipmentCreate, session: SessionDep) -> dict[str, 
     """
     new_shipment = Shipment(
         **shipment.model_dump(),
-        status=ShipmentStatus.placed,  # models.py ke exact member naam se match karein
+        status=ShipmentStatus.placed,
         estimated_delivery=datetime.now(UTC) + timedelta(days=3),
     )
     session.add(new_shipment)
@@ -55,7 +54,7 @@ def submit_shipment(shipment: ShipmentCreate, session: SessionDep) -> dict[str, 
     return {"id": new_shipment.id}
 
 
-@app.patch("/shipment", response_model=ShipmentRead)
+@app.patch("/shipment", response_model=Shipment)
 def update_shipment(id: int, shipment_update: ShipmentUpdate, session: SessionDep):
     update = shipment_update.model_dump(exclude_none=True)
     if not update:

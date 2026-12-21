@@ -1,22 +1,37 @@
 from datetime import datetime
+from enum import Enum
 
-from pydantic import BaseModel, Field
-from app.database.models import ShipmentStatus
+from sqlmodel import Field, SQLModel
 
-class BaseShipment(BaseModel):
+
+class ShipmentStatus(str, Enum):
+    placed = "placed"
+    in_transit = "in_transit"
+    out_for_delivery = "out_for_delivery"
+    delivered = "delivered"
+
+
+class BaseShipment(SQLModel):
     content: str
     weight: float = Field(le=25)
     destination: int
 
 
-class ShipmentRead(BaseShipment):
+class Shipment(BaseShipment, table=True):
+    __tablename__ = "shipment"
+
+    id: int | None = Field(default=None, primary_key=True)
     status: ShipmentStatus
+    estimated_delivery: datetime
 
 
 class ShipmentCreate(BaseShipment):
     pass
-    
 
-class ShipmentUpdate(BaseModel):
+
+class ShipmentUpdate(SQLModel):
+    content: str | None = Field(default=None)
+    weight: float | None = Field(default=None, le=25)
+    destination: int | None = Field(default=None)
     status: ShipmentStatus | None = Field(default=None)
-    estimatedDelivery: datetime | None = Field(default=None)
+    estimated_delivery: datetime | None = Field(default=None)

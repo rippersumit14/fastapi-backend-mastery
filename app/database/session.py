@@ -12,7 +12,7 @@ engine = create_engine(
 
 
 def create_db_tables():
-    from .models import Shipment  # noqa: F401
+    from schemas import Shipment  # noqa: F401
 
     SQLModel.metadata.create_all(bind=engine)
 
