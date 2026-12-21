@@ -1,85 +1,96 @@
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+
 from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import RedirectResponse
 from scalar_fastapi import get_scalar_api_reference
 
-from contextlib import asynccontextmanager
+from app.database.models import Shipment, ShipmentStatus
+from app.database.session import SessionDep, create_db_tables
+from schemas import ShipmentCreate, ShipmentRead, ShipmentUpdate
 
-from schemas import ShipmentCreate, ShipmentUpdate, ShipmentRead
-from app.database import Database
 
 @asynccontextmanager
 async def lifespan_handler(app: FastAPI):
+    create_db_tables()
     print("Server is started...")
-    yield 
+    yield
     print("Stopped")
 
 
-# Initialize FastAPI application with a custom title
+# Initialize FastAPI application with lifespan handler
 app = FastAPI(lifespan=lifespan_handler)
-
-# Initialize and setup the database connection
-db = Database()
-db.connect_to_db()
-db.create_table()
 
 
 @app.get("/shipment", response_model=ShipmentRead)
-def get_shipment(id: int):
+def get_shipment(id: int, session: SessionDep):
     """
     Retrieve a specific shipment by its unique ID.
     """
-    shipment = db.get(id)
-    
-    # Guard clause: Check if shipment exists before returning
+    shipment = session.get(Shipment, id)
+
     if shipment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Shipment with id {id} doesn't exist"
+            detail=f"Shipment with id {id} doesn't exist",
         )
-        
+
     return shipment
 
 
 @app.post("/shipment", status_code=status.HTTP_201_CREATED)
-def submit_shipment(shipment: ShipmentCreate) -> dict[str, int]:
+def submit_shipment(shipment: ShipmentCreate, session: SessionDep) -> dict[str, int]:
     """
     Create a new shipment, assign an auto-incremented ID, and persist to disk.
     """
-    new_id = db.create(shipment) 
-    return {"id": new_id}
+    new_shipment = Shipment(
+        **shipment.model_dump(),
+        status=ShipmentStatus.placed,  # models.py ke exact member naam se match karein
+        estimated_delivery=datetime.now(UTC) + timedelta(days=3),
+    )
+    session.add(new_shipment)
+    session.commit()
+    session.refresh(new_shipment)
+
+    return {"id": new_shipment.id}
 
 
 @app.patch("/shipment", response_model=ShipmentRead)
-def update_shipment(id: int, body: ShipmentUpdate):
-    """
-    Partially update an existing shipment (e.g., updating its tracking status).
-    """
-    # Guard clause: Verify the shipment exists in the database
-    if db.get(id) is None:
+def update_shipment(id: int, shipment_update: ShipmentUpdate, session: SessionDep):
+    update = shipment_update.model_dump(exclude_none=True)
+    if not update:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No data provided to update",
+        )
+
+    shipment = session.get(Shipment, id)
+    if shipment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Shipment with id {id} doesn't exist"
+            detail=f"Shipment with id {id} doesn't exist",
         )
-        
-    # Update the data in SQLite and return the updated record
-    updated_shipment = db.update(id, body)
-    return updated_shipment
+
+    shipment.sqlmodel_update(update)
+
+    session.add(shipment)
+    session.commit()
+    session.refresh(shipment)
+
+    return shipment
 
 
 @app.delete("/shipment")
-def delete_shipment(id: int) -> dict[str, str]:
-    """
-    Remove a shipment entirely from the datastore by its ID.
-    """
-    # Guard clause: Verify the shipment exists before trying to delete
-    if db.get(id) is None:
+def delete_shipment(id: int, session: SessionDep) -> dict[str, str]:
+    shipment = session.get(Shipment, id)
+    if shipment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Shipment with id {id} doesn't exist"
+            detail=f"Shipment with id {id} doesn't exist",
         )
-        
-    # Delete the record from SQLite
-    db.delete(id)
+
+    session.delete(shipment)
+    session.commit()
 
     return {"detail": f"Shipment with id #{id} is deleted!"}
 
@@ -94,8 +105,8 @@ def get_scalar_docs():
         openapi_url=app.openapi_url,
         title="Scalar API Docs - Shipment Management",
     )
-    
-    
+
+
 @app.get("/", include_in_schema=False)
 def home():
     """

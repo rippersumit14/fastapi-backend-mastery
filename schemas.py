@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 from app.database.models import ShipmentStatus
 
@@ -16,4 +18,5 @@ class ShipmentCreate(BaseShipment):
     
 
 class ShipmentUpdate(BaseModel):
-    status: ShipmentStatus
+    status: ShipmentStatus | None = Field(default=None)
+    estimatedDelivery: datetime | None = Field(default=None)

@@ -1,6 +1,7 @@
+from datetime import datetime
 from enum import Enum
-from sqlmodel import SQLModel, Field
-import datetime
+
+from sqlmodel import Field, SQLModel
 
 
 class ShipmentStatus(str, Enum):
@@ -11,15 +12,12 @@ class ShipmentStatus(str, Enum):
 
 
 class Shipment(SQLModel, table=True):
-    
-    #Dunder method
+    # Dunder class attribute (table ka naam set karta hai)
     __tablename__ = "shipment"
-    
-    
-    id: int = Field(primary_key = True)
+
+    id: int = Field(default=None, primary_key=True)
     content: str
     weight: float = Field(le=25)
     destination: int
     status: ShipmentStatus
     estimated_delivery: datetime
-    
