@@ -1,17 +1,18 @@
-from contextlib import asynccontextmanager
+﻿from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI, HTTPException, status
 from fastapi.responses import RedirectResponse
 from scalar_fastapi import get_scalar_api_reference
 
+from app.database.models import Shipment, ShipmentStatus
 from app.database.session import SessionDep, create_db_tables
-from schemas import Shipment, ShipmentCreate, ShipmentStatus, ShipmentUpdate
+from app.schemas import ShipmentCreate, ShipmentUpdate
 
 
 @asynccontextmanager
 async def lifespan_handler(app: FastAPI):
-    create_db_tables()
+    await create_db_tables()
     print("Server is started...")
     yield
     print("Stopped")
@@ -22,11 +23,11 @@ app = FastAPI(lifespan=lifespan_handler)
 
 
 @app.get("/shipment", response_model=Shipment)
-def get_shipment(id: int, session: SessionDep):
+async def get_shipment(id: int, session: SessionDep):
     """
     Retrieve a specific shipment by its unique ID.
     """
-    shipment = session.get(Shipment, id)
+    shipment = await session.get(Shipment, id)
 
     if shipment is None:
         raise HTTPException(
@@ -38,9 +39,11 @@ def get_shipment(id: int, session: SessionDep):
 
 
 @app.post("/shipment", status_code=status.HTTP_201_CREATED)
-def submit_shipment(shipment: ShipmentCreate, session: SessionDep) -> dict[str, int]:
+async def submit_shipment(
+    shipment: ShipmentCreate, session: SessionDep
+) -> dict[str, int]:
     """
-    Create a new shipment, assign an auto-incremented ID, and persist to disk.
+    Create a new shipment, assign an auto-incremented ID, and persist to database.
     """
     new_shipment = Shipment(
         **shipment.model_dump(),
@@ -48,14 +51,16 @@ def submit_shipment(shipment: ShipmentCreate, session: SessionDep) -> dict[str, 
         estimated_delivery=datetime.now(UTC) + timedelta(days=3),
     )
     session.add(new_shipment)
-    session.commit()
-    session.refresh(new_shipment)
+    await session.commit()
+    await session.refresh(new_shipment)
 
     return {"id": new_shipment.id}
 
 
 @app.patch("/shipment", response_model=Shipment)
-def update_shipment(id: int, shipment_update: ShipmentUpdate, session: SessionDep):
+async def update_shipment(
+    id: int, shipment_update: ShipmentUpdate, session: SessionDep
+):
     update = shipment_update.model_dump(exclude_none=True)
     if not update:
         raise HTTPException(
@@ -63,7 +68,7 @@ def update_shipment(id: int, shipment_update: ShipmentUpdate, session: SessionDe
             detail="No data provided to update",
         )
 
-    shipment = session.get(Shipment, id)
+    shipment = await session.get(Shipment, id)
     if shipment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -73,23 +78,23 @@ def update_shipment(id: int, shipment_update: ShipmentUpdate, session: SessionDe
     shipment.sqlmodel_update(update)
 
     session.add(shipment)
-    session.commit()
-    session.refresh(shipment)
+    await session.commit()
+    await session.refresh(shipment)
 
     return shipment
 
 
 @app.delete("/shipment")
-def delete_shipment(id: int, session: SessionDep) -> dict[str, str]:
-    shipment = session.get(Shipment, id)
+async def delete_shipment(id: int, session: SessionDep) -> dict[str, str]:
+    shipment = await session.get(Shipment, id)
     if shipment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Shipment with id {id} doesn't exist",
         )
 
-    session.delete(shipment)
-    session.commit()
+    await session.delete(shipment)
+    await session.commit()
 
     return {"detail": f"Shipment with id #{id} is deleted!"}
 

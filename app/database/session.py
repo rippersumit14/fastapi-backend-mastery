@@ -1,4 +1,4 @@
-from typing import Annotated
+﻿from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -21,7 +21,7 @@ async_session = sessionmaker(
 
 async def create_db_tables():
     async with engine.begin() as connection:
-        from schemas import Shipment  # noqa: F401
+        from app.database.models import Shipment  # noqa: F401
 
         await connection.run_sync(SQLModel.metadata.create_all)
 
