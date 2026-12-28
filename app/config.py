@@ -13,6 +13,11 @@ class DatabaseSettings(BaseSettings):
         env_ignore_empty=True,
         extra="ignore",
     )
+    
+    @property
+    def POSTGRES_URL(self):
+        return f"postgresql+asyncpg://{self.POSTGRES_USERNAME}:{self.POSTGRES_PASSWORD}@{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+    
 
 
 settings = DatabaseSettings()
