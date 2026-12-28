@@ -1,25 +1,34 @@
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import create_engine
-from sqlmodel import Session, SQLModel
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import sessionmaker
+from sqlmodel import SQLModel
 
-engine = create_engine(
-    url="sqlite:///sqlite.db",
+from app.config import settings
+
+engine = create_async_engine(
+    url=settings.POSTGRES_URL,
     echo=True,
-    connect_args={"check_same_thread": False},
+)
+
+async_session = sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
 )
 
 
-def create_db_tables():
-    from schemas import Shipment  # noqa: F401
+async def create_db_tables():
+    async with engine.begin() as connection:
+        from schemas import Shipment  # noqa: F401
 
-    SQLModel.metadata.create_all(bind=engine)
+        await connection.run_sync(SQLModel.metadata.create_all)
 
 
-def get_session():
-    with Session(bind=engine) as session:
+async def get_session():
+    async with async_session() as session:
         yield session
 
 
-SessionDep = Annotated[Session, Depends(get_session)]
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
